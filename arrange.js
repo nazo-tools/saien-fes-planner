@@ -42,7 +42,7 @@ function compatible(a, b, buffer) {
   return a.b + buffer <= b.a || b.b + buffer <= a.a;
 }
 
-function prepare(shows, wantIds, fixed, { days, buffer }) {
+function prepare(shows, wantIds, fixed, { days, buffer, soldOut = () => false }) {
   const byId = new Map(shows.map((s) => [s.id, s]));
   const placed = new Set(fixed.filter((f) => f.showId != null).map((f) => f.showId));
   const want = [...new Set(wantIds)].filter((id) => byId.has(id) && !placed.has(id));
@@ -59,6 +59,7 @@ function prepare(shows, wantIds, fixed, { days, buffer }) {
     for (const day of days) {
       perDay[day] = [];
       for (const x of byId.get(id).slots[day] ?? []) {
+        if (soldOut(id, day, x.start)) continue;
         const [a, b] = minutesOf(x);
         const c = { showId: id, day, start: x.start, end: x.end, a, b };
         if (fixedHere.every((f) => compatible(c, f, buffer))) perDay[day].push(c);
@@ -290,7 +291,8 @@ export function explainMissing(shows, wantIds, fixed, opts) {
   const blockedByFixed = [];
   const pool = [];
   for (const id of want) {
-    const slots = o.days.flatMap((day) => (byId.get(id).slots[day] ?? []).map((x) => ({ day, ...x })));
+    const soldOut = o.soldOut ?? (() => false);
+    const slots = o.days.flatMap((day) => (byId.get(id).slots[day] ?? []).filter((x) => !soldOut(id, day, x.start)).map((x) => ({ day, ...x })));
     if (!slots.length) {
       noSlot.push(id);
       continue;

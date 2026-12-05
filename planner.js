@@ -61,10 +61,10 @@ export function slotStatus(slot, plan, bufferMin = 0) {
  * もう予定に入れた公演（どの日でも）は出さない。探したいのは「あと何が入るか」なので。
  * まだの公演は、その日に問題なく入る回（free）が1つでもあれば出す。
  */
-export function fitsPlan(show, day, plan, bufferMin = 0) {
+export function fitsPlan(show, day, plan, bufferMin = 0, { soldOut = () => false } = {}) {
   if (plan.some((p) => p.showId === show.id)) return false;
   return (show.slots[day] ?? []).some(
-    (x) => slotStatus({ showId: show.id, day, start: x.start, end: x.end }, plan, bufferMin).state === "free",
+    (x) => !soldOut(show.id, day, x.start) && slotStatus({ showId: show.id, day, start: x.start, end: x.end }, plan, bufferMin).state === "free",
   );
 }
 
@@ -73,10 +73,12 @@ export function fitsPlan(show, day, plan, bufferMin = 0) {
  * 色だけに頼らないよう、どの状態にも言葉を付ける。
  * outside … 空き時間で絞っていて、その空きに入らない回。選択中以外は状態より優先する。
  * special … 特別回の札（入る回のときだけ終了時刻の代わりに出す）
+ * soldOut … 売り切れ。選択中・時間外の次に優先する（買えない回なので、ぶつかるかどうかより先に知りたい）
  */
-export function slotFace(st, x, { outside = false, special = null } = {}) {
+export function slotFace(st, x, { outside = false, special = null, soldOut = false } = {}) {
   if (st.state === "chosen") return { kind: "chosen", word: "予定中" };
   if (outside) return { kind: "outside", word: "時間外" };
+  if (soldOut) return { kind: "soldout", word: "完売" };
   switch (st.state) {
     case "tight": return { kind: "tight", word: `あき${st.gap}分` };
     case "conflict": return { kind: "conflict", word: "別の予定" };
