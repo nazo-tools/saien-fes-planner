@@ -181,7 +181,7 @@ select,input[type="search"],input[type="time"]{border:1px solid var(--line-stron
 /* 右上の記号。SVGを型抜きに使い、文字色で塗る */
 .slot::after,.gb::after{content:"";position:absolute;top:5px;right:4px;width:12px;height:12px;background:currentColor;
   -webkit-mask:var(--mk) center/contain no-repeat;mask:var(--mk) center/contain no-repeat}
-.slot.free::after,.gb.free::after{content:none}
+.slot.free::after,.gb.free::after,.slot.soldout::after,.gb.soldout::after{content:none}
 .chosen{--mk:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8.5l3.2 3L13 4.5'/%3E%3C/svg%3E")}
 .tight{--mk:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 1.8L15 14H1z'/%3E%3Cpath d='M8 6.5v3.2M8 11.8v.1'/%3E%3C/svg%3E")}
 .conflict,.moved{--mk:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 5h11l-3-3M14 11H3l3 3'/%3E%3C/svg%3E")}
@@ -197,6 +197,12 @@ select,input[type="search"],input[type="time"]{border:1px solid var(--line-stron
 .slot.outside{background:transparent;border:1.5px dotted var(--st-out-line);color:var(--st-out-ink)}
 .slot.outside b{font-weight:500}
 .slot.outside small{color:var(--st-out-ink)}
+.slot small.rem{color:var(--muted);font-weight:600}
+.slot small.rem.low{color:var(--warn)}
+.slot.chosen small.rem{color:var(--accent-ink)}
+.slot.soldout{background:var(--line);border-color:var(--line-strong);color:var(--muted)}
+.slot.soldout b{text-decoration:line-through;text-decoration-thickness:1.5px}
+.slot.soldout small,.slot.soldout small.rem{color:var(--muted);font-weight:700}
 @media (forced-colors:active){
   .slot::after,.gb::after{background:CanvasText}
   .slot.chosen::after,.gb.chosen::after{background:HighlightText}
@@ -209,6 +215,8 @@ select,input[type="search"],input[type="time"]{border:1px solid var(--line-stron
 .legend .l-tight{background:var(--warn-bg);border:1px dashed var(--warn-line)}
 .legend .l-conflict{border-color:transparent;background:repeating-linear-gradient(135deg,var(--st-clash-a) 0 2px,var(--st-line) 2px 3px)}
 .legend .l-outside{background:transparent;border:1px dotted var(--st-out-ink)}
+.legend .l-soldout{background:var(--line);border-color:var(--line-strong)}
+.legend .l-note{flex-basis:100%}
 
 /* ---- 予約不要 ---- */
 details.walk{margin-top:16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
@@ -254,6 +262,8 @@ details.walk summary{cursor:pointer;padding:10px 14px;font-weight:700;font-size:
   background:repeating-linear-gradient(135deg,var(--st-clash-a) 0 5px,var(--st-clash-b) 5px 8px)}
 .gb.conflict small{text-decoration:none}
 .gb.outside{background:var(--surface);border:1.5px dotted var(--st-out-line);color:var(--st-out-ink)}
+.gb.soldout{background:var(--line);border-color:var(--line-strong);color:var(--muted);text-decoration:line-through}
+.gb.soldout small{text-decoration:none}
 
 /* ---- 予定 ---- */
 .plan{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}

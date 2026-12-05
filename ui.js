@@ -19,6 +19,7 @@ import {
   planToText,
 } from "./planner.js";
 import { arrange, explainMissing, favoriteState, MAX_WANT } from "./arrange.js";
+import { REMAIN_NOTE, REMAIN_UNITS, remainOf, isSoldOut } from "./remain.js";
 import { loadState, saveState, encodePlan, decodePlan } from "./storage.js";
 
 const DAYS = FES.days.map((d) => d.id);
@@ -128,8 +129,16 @@ function toggleSlot(show, day, x) {
   setPlan(plan, msg, before);
 }
 
+// 残数の短い表記。データが無ければ null
+function remainText(show, day, x) {
+  const n = remainOf(show.id, day, x.start);
+  if (n == null) return null;
+  return n === 0 ? "完売" : `残${n}${REMAIN_UNITS[show.id] ?? ""}`;
+}
+
 function slotLabel(show, day, x, st, outside = false) {
-  const base = `${show.title} ${DAY_LABEL[day]} ${x.start}から${x.end}`;
+  const rem = remainText(show, day, x);
+  const base = `${show.title} ${DAY_LABEL[day]} ${x.start}から${x.end}${rem ? `、${rem}` : ""}`;
   if (outside && st.state !== "chosen") return `${base}、選んだ空き時間には入りません`;
   switch (st.state) {
     case "chosen": return `${base}、予定に入っています。押すと外します`;
@@ -161,7 +170,7 @@ function matches(show) {
     if (!hay.includes(S.q.toLowerCase())) return false;
   }
   if (S.gap && !show.slots[S.day].some((x) => fitsGap(x, S.gap, S.buffer))) return false;
-  if (S.onlyFits && !fitsPlan(show, S.day, S.plan, S.buffer)) return false;
+  if (S.onlyFits && !fitsPlan(show, S.day, S.plan, S.buffer, { soldOut: isSoldOut })) return false;
   return true;
 }
 
@@ -298,6 +307,8 @@ function legend() {
     h("span", null, h("i", { class: "l-tight" }), "入るが移動がきつい"),
     h("span", null, h("i", { class: "l-conflict" }), "別の予定あり（押すと入れ替え）"),
     h("span", null, h("i", { class: "l-outside" }), "時間外（選んだ空きに入らない）"),
+    h("span", null, h("i", { class: "l-soldout" }), "完売（組み合わせでは使わない）"),
+    h("span", { class: "l-note" }, REMAIN_NOTE),
   );
 }
 
@@ -316,7 +327,8 @@ function card(show) {
   const slots = show.slots[day].map((x) => {
     const st = slotStatus(slotObj(show, day, x), S.plan, S.buffer);
     const outside = !!S.gap && !fitsGap(x, S.gap, S.buffer);
-    const face = slotFace(st, x, { outside, special: show.special?.[x.start]?.label });
+    const face = slotFace(st, x, { outside, special: show.special?.[x.start]?.label, soldOut: isSoldOut(show.id, day, x.start) });
+    const rem = remainOf(show.id, day, x.start);
     return h("button", {
       type: "button",
       id: `s-${show.id}-${day}-${x.start}`,
@@ -324,7 +336,8 @@ function card(show) {
       "aria-pressed": String(st.state === "chosen"),
       "aria-label": slotLabel(show, day, x, st, outside),
       onclick: () => toggleSlot(show, day, x),
-    }, h("b", null, x.start), h("small", null, face.word));
+    }, h("b", null, x.start), h("small", null, face.word),
+      rem ? h("small", { class: `rem${rem <= 1 ? " low" : ""}` }, remainText(show, day, x)) : null);
   });
   const pickedElsewhere = picked && picked.day !== day ? h("p", { class: "note" }, `${DAY_LABEL[picked.day]} ${picked.start} の回を選んでいます`) : null;
 
@@ -427,7 +440,7 @@ function gridView() {
     for (const x of s.slots[day]) {
       const st = slotStatus(slotObj(s, day, x), S.plan, S.buffer);
       const outside = !!S.gap && !fitsGap(x, S.gap, S.buffer);
-      const face = slotFace(st, x, { outside });
+      const face = slotFace(st, x, { outside, soldOut: isSoldOut(s.id, day, x.start) });
       const top = (toMinutes(x.start) - O) * PPM + PAD;
       const ht = (toMinutes(x.end) - toMinutes(x.start)) * PPM;
       col.append(h("button", {
@@ -474,7 +487,7 @@ const arrSig = () => JSON.stringify([S.plan.map((p) => [p.showId, p.day, p.start
 
 function runArrange() {
   const days = DAYS.filter((d) => S.arrDays.has(d));
-  const opts = { days, buffer: S.buffer, open: OPEN, close: CLOSE };
+  const opts = { days, buffer: S.buffer, open: OPEN, close: CLOSE, soldOut: isSoldOut };
   const sig = arrSig();
   S.arr = { sig, busy: true };
   render();
@@ -605,7 +618,7 @@ function arrangeBox() {
 function whyList(why, r) {
   const t = (id) => byId.get(id).title;
   const lines = [];
-  for (const id of why.noSlot) lines.push(`${t(id)}：選んだ日に回がありません`);
+  for (const id of why.noSlot) lines.push(`${t(id)}：選んだ日に買える回がありません`);
   for (const x of why.blockedByFixed) lines.push(`${t(x.id)}：どの回も、入れてある「${x.with.map(nameOf).join("・")}」とぶつかります`);
   if (why.dropOne.length) lines.push(`${why.dropOne.map(t).join("・")} のどれか1つをあきらめれば、残りは全部入ります`);
   else if (r.best < r.total - why.noSlot.length - why.blockedByFixed.length) lines.push("★どうしの時間がぶつかっていて、1つあきらめるだけでは全部は入りません");
@@ -875,7 +888,7 @@ function render() {
     banners(),
     h("div", { class: "layout" }, mainEl, planPanel()),
     h("footer", { class: "foot" },
-      h("p", null, "非公式のファンツールです。時間割は公式タイムテーブルから書き写したもので、誤りがあるかもしれません。満席状況は反映されません。"),
+      h("p", null, "非公式のファンツールです。時間割は公式タイムテーブルから書き写したもので、誤りがあるかもしれません。残数は12/5時点（1日目のみ）で、その後の売れ行きは反映されません。"),
       h("p", null, "最新情報は ", h("a", { href: FES.url, target: "_blank", rel: "noopener noreferrer" }, "公式サイト"), "、チケットは ",
         h("a", { href: FES.ticketUrl, target: "_blank", rel: "noopener noreferrer" }, "ESCAPE.ID"), " で確認してください。"),
     ),

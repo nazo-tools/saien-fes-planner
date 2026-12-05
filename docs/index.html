@@ -181,7 +181,7 @@ select,input[type="search"],input[type="time"]{border:1px solid var(--line-stron
 /* 右上の記号。SVGを型抜きに使い、文字色で塗る */
 .slot::after,.gb::after{content:"";position:absolute;top:5px;right:4px;width:12px;height:12px;background:currentColor;
   -webkit-mask:var(--mk) center/contain no-repeat;mask:var(--mk) center/contain no-repeat}
-.slot.free::after,.gb.free::after{content:none}
+.slot.free::after,.gb.free::after,.slot.soldout::after,.gb.soldout::after{content:none}
 .chosen{--mk:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8.5l3.2 3L13 4.5'/%3E%3C/svg%3E")}
 .tight{--mk:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 1.8L15 14H1z'/%3E%3Cpath d='M8 6.5v3.2M8 11.8v.1'/%3E%3C/svg%3E")}
 .conflict,.moved{--mk:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 5h11l-3-3M14 11H3l3 3'/%3E%3C/svg%3E")}
@@ -197,6 +197,12 @@ select,input[type="search"],input[type="time"]{border:1px solid var(--line-stron
 .slot.outside{background:transparent;border:1.5px dotted var(--st-out-line);color:var(--st-out-ink)}
 .slot.outside b{font-weight:500}
 .slot.outside small{color:var(--st-out-ink)}
+.slot small.rem{color:var(--muted);font-weight:600}
+.slot small.rem.low{color:var(--warn)}
+.slot.chosen small.rem{color:var(--accent-ink)}
+.slot.soldout{background:var(--line);border-color:var(--line-strong);color:var(--muted)}
+.slot.soldout b{text-decoration:line-through;text-decoration-thickness:1.5px}
+.slot.soldout small,.slot.soldout small.rem{color:var(--muted);font-weight:700}
 @media (forced-colors:active){
   .slot::after,.gb::after{background:CanvasText}
   .slot.chosen::after,.gb.chosen::after{background:HighlightText}
@@ -209,6 +215,8 @@ select,input[type="search"],input[type="time"]{border:1px solid var(--line-stron
 .legend .l-tight{background:var(--warn-bg);border:1px dashed var(--warn-line)}
 .legend .l-conflict{border-color:transparent;background:repeating-linear-gradient(135deg,var(--st-clash-a) 0 2px,var(--st-line) 2px 3px)}
 .legend .l-outside{background:transparent;border:1px dotted var(--st-out-ink)}
+.legend .l-soldout{background:var(--line);border-color:var(--line-strong)}
+.legend .l-note{flex-basis:100%}
 
 /* ---- 予約不要 ---- */
 details.walk{margin-top:16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
@@ -254,6 +262,8 @@ details.walk summary{cursor:pointer;padding:10px 14px;font-weight:700;font-size:
   background:repeating-linear-gradient(135deg,var(--st-clash-a) 0 5px,var(--st-clash-b) 5px 8px)}
 .gb.conflict small{text-decoration:none}
 .gb.outside{background:var(--surface);border:1.5px dotted var(--st-out-line);color:var(--st-out-ink)}
+.gb.soldout{background:var(--line);border-color:var(--line-strong);color:var(--muted);text-decoration:line-through}
+.gb.soldout small{text-decoration:none}
 
 /* ---- 予定 ---- */
 .plan{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
@@ -864,6 +874,80 @@ const WALK_INS = [
   { group: "J's C Labo", title: "持ち帰り謎の販売", how: "随時受付（物販）", difficulty: null, people: "-", price: "当日現地で確認", time: "-", days: [D1, D2], tags: ["持ち帰り謎販売"] },
 ];
 
+/* ===== remain.js ===== */
+// 回ごとの残数（EX前残数）。
+//
+// 出典: 公式の「EX前残数」入りタイムテーブル画像（1日目）。12/5に書き写した。
+// 赤い数字 = 残数、紺の背景 = 売り切れ（0 にしている）。
+// 残数は刻々と変わる。最新は4F運営ブースの掲示か公式HPで確かめること。
+// 単位はほとんどが「人」。ペアで買う公演だけ units に書く。
+
+const REMAIN_NOTE = "残数は12/5時点のEX前残数（1日目のみ）。最新は公式で確認してください";
+
+const REMAIN_UNITS = { nazoreversi: "組" };
+
+const r = (starts, counts) => {
+  const s = starts.trim().split(/\s+/);
+  const c = counts.trim().split(/\s+/).map(Number);
+  if (s.length !== c.length) throw new Error(`残数の数が回の数と合いません: ${starts}`);
+  return Object.fromEntries(s.map((x, i) => [x, c[i]]));
+};
+
+const REMAIN = {
+  "12-12": {
+    "lixit-mokushiroku": r("12:30 15:00", "15 16"),
+    escaplugged: r("10:00 12:30 15:00", "24 24 24"),
+    tokesou2: r("10:00 12:30 15:00", "20 20 19"),
+    "owarai-live6": r("18:00", "148"),
+    kyonshi: r("10:30 12:00 14:00 15:30 17:00 18:30", "7 8 8 8 8 8"),
+    nazoreversi: r("10:00 11:30 14:20 15:50 17:20 18:50", "4 3 4 4 4 4"),
+    hyakunin: r("10:00 12:05 14:10 16:15 18:20", "4 4 4 4 4"),
+    etlange: r("10:10 11:50 13:30 15:10 16:50 18:30", "4 4 4 4 4 4"),
+    monodarake6: r("10:00 11:00 12:00 13:00 14:00 15:00 16:00 17:00 18:00 19:00", "8 8 8 8 7 8 8 8 8 8"),
+    "cube-world": r("10:00 11:00 12:00 13:00 14:00 15:00 16:00 17:00 18:00 19:00", "4 4 4 4 4 4 4 4 4 4"),
+    unclear: r("10:00 12:00 14:00 16:00 18:00", "3 4 3 4 4"),
+    "theres-answer": r("10:00 11:20 12:40 14:30 15:50 17:10 18:40", "3 4 4 4 4 4 4"),
+    vs: r("11:00 13:15 15:30 17:45", "8 8 8 8"),
+    stop: r("10:00 11:00 12:00 13:15 14:15 15:15 16:15 17:15 18:15 19:15", "3 3 3 2 3 3 3 3 2 3"),
+    "endless-train": r("10:00 12:45 15:30 18:15", "4 4 3 4"),
+    "select-word": r("10:00 11:00 12:00 13:00 14:00 15:00 16:00 17:00 18:00 19:00", "4 4 4 4 4 4 4 4 4 3"),
+    shibutsu: r("10:00 11:10 12:20 13:25 14:30 15:35 16:40 17:45 18:50", "4 4 4 4 3 3 4 4 4"),
+    "genjitsu-kaihen": r("10:00 11:00 12:00 13:00 14:30 15:30 16:30 17:30 18:30", "3 4 4 4 4 3 4 4 4"),
+    merikuri: r(
+      "10:00 10:20 10:40 11:00 11:20 11:40 12:00 12:20 12:40 13:00 13:20 13:40 14:50 15:10 15:30 15:50 16:10 16:30 16:50 17:10 17:30 17:50 18:10 18:30 18:50 19:10 19:30",
+      "2 2 2 2 2 2 2 2 2 0 2 2 2 2 2 2 2 2 2 1 2 0 2 2 2 2 2",
+    ),
+    "kaso-yuenchi": r("10:00 11:15 13:00 14:15 15:30 16:45 18:00 19:15", "4 4 4 4 4 4 4 3"),
+    kanae: r("10:00 11:20 12:40 13:55 15:10 16:25 17:40 18:55", "4 3 3 4 4 3 4 4"),
+    poisutte2: r("10:00 11:30 13:00 14:30 16:00 17:30 19:00", "4 3 4 4 4 4 4"),
+    utsurundesu: r("10:00 10:40 11:20 12:00 12:40 17:30 18:10 18:50 19:30", "3 3 3 3 3 1 3 3 3"),
+    "5cats": r("13:30 15:30", "5 5"),
+    "bomb-power": r("10:00 10:50 11:40 12:30 14:00 14:50 15:40 16:30 17:20 18:10", "4 4 4 2 4 4 4 4 4 4"),
+    "appare-clinic": r("10:00 11:05 12:10 13:45 14:50 15:55 17:00 18:05 19:10", "4 4 4 4 3 4 2 3 4"),
+    toitoiho: r("10:00 11:00 12:00 13:00 15:00 16:00 17:00 18:00 19:00", "4 4 4 4 4 4 4 3 4"),
+    lostfilm: r("10:00 10:40 11:20 12:00 12:40 13:20 14:00 14:40 16:00 16:40 17:20 18:00 18:40 19:20", "3 3 3 3 3 3 3 3 3 3 3 3 2 3"),
+    "death-game": r("10:00 10:50 11:40 12:30 13:20 14:10 15:00 15:50 16:40 17:30 18:20 19:10", "4 4 4 4 3 4 4 4 4 4 4 4"),
+    "gekikara-curry": r("10:10 11:50 13:30 15:10 16:50 18:30", "4 4 4 4 4 4"),
+    // 19:25 の再入場チケットは残数の表示なし（当日先着）
+    opaque: r("10:10 11:20 12:30 13:40 14:50 16:00 17:10 18:20", "5 4 5 5 5 5 5 5"),
+    flow: r("10:10 11:20 12:30 13:40 16:40 17:50 19:00", "2 2 2 2 2 2 2"),
+    "trump-game": r("10:20 11:50 13:20 15:30 17:00 18:30", "2 2 2 2 2 2"),
+    sgo: r("10:00 10:50 11:40 12:30 14:10 15:00 15:50 17:30 18:20 19:10", "2 1 2 2 1 2 2 2 2 2"),
+    makki: r(
+      "10:00 10:30 11:00 11:30 12:00 12:30 13:30 14:00 14:30 15:00 15:30 16:00 17:00 17:30 18:00 18:30 19:00 19:30",
+      "2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2",
+    ),
+  },
+};
+
+/** その回の残数。書いていなければ null。 */
+function remainOf(showId, day, start) {
+  return REMAIN[day]?.[showId]?.[start] ?? null;
+}
+
+/** 売り切れ（残数0）か。 */
+const isSoldOut = (showId, day, start) => remainOf(showId, day, start) === 0;
+
 /* ===== planner.js ===== */
 // 予定の計算。DOM には触れない。
 //
@@ -928,10 +1012,10 @@ function slotStatus(slot, plan, bufferMin = 0) {
  * もう予定に入れた公演（どの日でも）は出さない。探したいのは「あと何が入るか」なので。
  * まだの公演は、その日に問題なく入る回（free）が1つでもあれば出す。
  */
-function fitsPlan(show, day, plan, bufferMin = 0) {
+function fitsPlan(show, day, plan, bufferMin = 0, { soldOut = () => false } = {}) {
   if (plan.some((p) => p.showId === show.id)) return false;
   return (show.slots[day] ?? []).some(
-    (x) => slotStatus({ showId: show.id, day, start: x.start, end: x.end }, plan, bufferMin).state === "free",
+    (x) => !soldOut(show.id, day, x.start) && slotStatus({ showId: show.id, day, start: x.start, end: x.end }, plan, bufferMin).state === "free",
   );
 }
 
@@ -940,10 +1024,12 @@ function fitsPlan(show, day, plan, bufferMin = 0) {
  * 色だけに頼らないよう、どの状態にも言葉を付ける。
  * outside … 空き時間で絞っていて、その空きに入らない回。選択中以外は状態より優先する。
  * special … 特別回の札（入る回のときだけ終了時刻の代わりに出す）
+ * soldOut … 売り切れ。選択中・時間外の次に優先する（買えない回なので、ぶつかるかどうかより先に知りたい）
  */
-function slotFace(st, x, { outside = false, special = null } = {}) {
+function slotFace(st, x, { outside = false, special = null, soldOut = false } = {}) {
   if (st.state === "chosen") return { kind: "chosen", word: "予定中" };
   if (outside) return { kind: "outside", word: "時間外" };
+  if (soldOut) return { kind: "soldout", word: "完売" };
   switch (st.state) {
     case "tight": return { kind: "tight", word: `あき${st.gap}分` };
     case "conflict": return { kind: "conflict", word: "別の予定" };
@@ -1136,7 +1222,7 @@ function compatible(a, b, buffer) {
   return a.b + buffer <= b.a || b.b + buffer <= a.a;
 }
 
-function prepare(shows, wantIds, fixed, { days, buffer }) {
+function prepare(shows, wantIds, fixed, { days, buffer, soldOut = () => false }) {
   const byId = new Map(shows.map((s) => [s.id, s]));
   const placed = new Set(fixed.filter((f) => f.showId != null).map((f) => f.showId));
   const want = [...new Set(wantIds)].filter((id) => byId.has(id) && !placed.has(id));
@@ -1153,6 +1239,7 @@ function prepare(shows, wantIds, fixed, { days, buffer }) {
     for (const day of days) {
       perDay[day] = [];
       for (const x of byId.get(id).slots[day] ?? []) {
+        if (soldOut(id, day, x.start)) continue;
         const [a, b] = minutesOf(x);
         const c = { showId: id, day, start: x.start, end: x.end, a, b };
         if (fixedHere.every((f) => compatible(c, f, buffer))) perDay[day].push(c);
@@ -1384,7 +1471,8 @@ function explainMissing(shows, wantIds, fixed, opts) {
   const blockedByFixed = [];
   const pool = [];
   for (const id of want) {
-    const slots = o.days.flatMap((day) => (byId.get(id).slots[day] ?? []).map((x) => ({ day, ...x })));
+    const soldOut = o.soldOut ?? (() => false);
+    const slots = o.days.flatMap((day) => (byId.get(id).slots[day] ?? []).filter((x) => !soldOut(id, day, x.start)).map((x) => ({ day, ...x })));
     if (!slots.length) {
       noSlot.push(id);
       continue;
@@ -1541,6 +1629,7 @@ function decodePlan(str, { shows, days, labels }) {
 
 
 
+
 const DAYS = FES.days.map((d) => d.id);
 const DAY_LABEL = Object.fromEntries(FES.days.map((d) => [d.id, `${d.label}(${d.weekday})`]));
 const LABELS = ["ごはん", "休憩", "予約不要", "移動", "その他"];
@@ -1648,8 +1737,16 @@ function toggleSlot(show, day, x) {
   setPlan(plan, msg, before);
 }
 
+// 残数の短い表記。データが無ければ null
+function remainText(show, day, x) {
+  const n = remainOf(show.id, day, x.start);
+  if (n == null) return null;
+  return n === 0 ? "完売" : `残${n}${REMAIN_UNITS[show.id] ?? ""}`;
+}
+
 function slotLabel(show, day, x, st, outside = false) {
-  const base = `${show.title} ${DAY_LABEL[day]} ${x.start}から${x.end}`;
+  const rem = remainText(show, day, x);
+  const base = `${show.title} ${DAY_LABEL[day]} ${x.start}から${x.end}${rem ? `、${rem}` : ""}`;
   if (outside && st.state !== "chosen") return `${base}、選んだ空き時間には入りません`;
   switch (st.state) {
     case "chosen": return `${base}、予定に入っています。押すと外します`;
@@ -1681,7 +1778,7 @@ function matches(show) {
     if (!hay.includes(S.q.toLowerCase())) return false;
   }
   if (S.gap && !show.slots[S.day].some((x) => fitsGap(x, S.gap, S.buffer))) return false;
-  if (S.onlyFits && !fitsPlan(show, S.day, S.plan, S.buffer)) return false;
+  if (S.onlyFits && !fitsPlan(show, S.day, S.plan, S.buffer, { soldOut: isSoldOut })) return false;
   return true;
 }
 
@@ -1818,6 +1915,8 @@ function legend() {
     h("span", null, h("i", { class: "l-tight" }), "入るが移動がきつい"),
     h("span", null, h("i", { class: "l-conflict" }), "別の予定あり（押すと入れ替え）"),
     h("span", null, h("i", { class: "l-outside" }), "時間外（選んだ空きに入らない）"),
+    h("span", null, h("i", { class: "l-soldout" }), "完売（組み合わせでは使わない）"),
+    h("span", { class: "l-note" }, REMAIN_NOTE),
   );
 }
 
@@ -1836,7 +1935,8 @@ function card(show) {
   const slots = show.slots[day].map((x) => {
     const st = slotStatus(slotObj(show, day, x), S.plan, S.buffer);
     const outside = !!S.gap && !fitsGap(x, S.gap, S.buffer);
-    const face = slotFace(st, x, { outside, special: show.special?.[x.start]?.label });
+    const face = slotFace(st, x, { outside, special: show.special?.[x.start]?.label, soldOut: isSoldOut(show.id, day, x.start) });
+    const rem = remainOf(show.id, day, x.start);
     return h("button", {
       type: "button",
       id: `s-${show.id}-${day}-${x.start}`,
@@ -1844,7 +1944,8 @@ function card(show) {
       "aria-pressed": String(st.state === "chosen"),
       "aria-label": slotLabel(show, day, x, st, outside),
       onclick: () => toggleSlot(show, day, x),
-    }, h("b", null, x.start), h("small", null, face.word));
+    }, h("b", null, x.start), h("small", null, face.word),
+      rem ? h("small", { class: `rem${rem <= 1 ? " low" : ""}` }, remainText(show, day, x)) : null);
   });
   const pickedElsewhere = picked && picked.day !== day ? h("p", { class: "note" }, `${DAY_LABEL[picked.day]} ${picked.start} の回を選んでいます`) : null;
 
@@ -1947,7 +2048,7 @@ function gridView() {
     for (const x of s.slots[day]) {
       const st = slotStatus(slotObj(s, day, x), S.plan, S.buffer);
       const outside = !!S.gap && !fitsGap(x, S.gap, S.buffer);
-      const face = slotFace(st, x, { outside });
+      const face = slotFace(st, x, { outside, soldOut: isSoldOut(s.id, day, x.start) });
       const top = (toMinutes(x.start) - O) * PPM + PAD;
       const ht = (toMinutes(x.end) - toMinutes(x.start)) * PPM;
       col.append(h("button", {
@@ -1994,7 +2095,7 @@ const arrSig = () => JSON.stringify([S.plan.map((p) => [p.showId, p.day, p.start
 
 function runArrange() {
   const days = DAYS.filter((d) => S.arrDays.has(d));
-  const opts = { days, buffer: S.buffer, open: OPEN, close: CLOSE };
+  const opts = { days, buffer: S.buffer, open: OPEN, close: CLOSE, soldOut: isSoldOut };
   const sig = arrSig();
   S.arr = { sig, busy: true };
   render();
@@ -2125,7 +2226,7 @@ function arrangeBox() {
 function whyList(why, r) {
   const t = (id) => byId.get(id).title;
   const lines = [];
-  for (const id of why.noSlot) lines.push(`${t(id)}：選んだ日に回がありません`);
+  for (const id of why.noSlot) lines.push(`${t(id)}：選んだ日に買える回がありません`);
   for (const x of why.blockedByFixed) lines.push(`${t(x.id)}：どの回も、入れてある「${x.with.map(nameOf).join("・")}」とぶつかります`);
   if (why.dropOne.length) lines.push(`${why.dropOne.map(t).join("・")} のどれか1つをあきらめれば、残りは全部入ります`);
   else if (r.best < r.total - why.noSlot.length - why.blockedByFixed.length) lines.push("★どうしの時間がぶつかっていて、1つあきらめるだけでは全部は入りません");
@@ -2395,7 +2496,7 @@ function render() {
     banners(),
     h("div", { class: "layout" }, mainEl, planPanel()),
     h("footer", { class: "foot" },
-      h("p", null, "非公式のファンツールです。時間割は公式タイムテーブルから書き写したもので、誤りがあるかもしれません。満席状況は反映されません。"),
+      h("p", null, "非公式のファンツールです。時間割は公式タイムテーブルから書き写したもので、誤りがあるかもしれません。残数は12/5時点（1日目のみ）で、その後の売れ行きは反映されません。"),
       h("p", null, "最新情報は ", h("a", { href: FES.url, target: "_blank", rel: "noopener noreferrer" }, "公式サイト"), "、チケットは ",
         h("a", { href: FES.ticketUrl, target: "_blank", rel: "noopener noreferrer" }, "ESCAPE.ID"), " で確認してください。"),
     ),

@@ -1,4 +1,4 @@
-// shows.js / planner.js / storage.js / ui.js を index.html に埋め込んで、自己完結の1枚を吐く。
+// shows.js / remain.js / planner.js / arrange.js / storage.js / ui.js を index.html に埋め込んで、自己完結の1枚を吐く。
 //
 //   dist/index.html  ローカルのブラウザで確認する用
 //   docs/index.html  配る用（GitHub Pages など）。中身は同じ
@@ -13,7 +13,7 @@ import { toPlainScript, bundle } from "./tools/inline.mjs";
 const root = dirname(fileURLToPath(import.meta.url));
 const read = (name) => readFileSync(join(root, name), "utf8");
 
-const SOURCES = ["shows.js", "planner.js", "arrange.js", "storage.js", "ui.js"];
+const SOURCES = ["shows.js", "remain.js", "planner.js", "arrange.js", "storage.js", "ui.js"];
 const code = bundle(SOURCES.map((name) => ({ name, code: toPlainScript(read(name)) })));
 
 const html = read("index.html");
